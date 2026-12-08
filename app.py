@@ -106,6 +106,14 @@ def load_secret_key():
 
 app.secret_key = load_secret_key()
 
+# 배포 설정(.env). HTTPS로만 접속할 때 COOKIE_SECURE=1, nginx 뒤에서 돌릴 때 BEHIND_PROXY=1.
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("COOKIE_SECURE", "0").strip() == "1"
+if os.environ.get("BEHIND_PROXY", "0").strip() == "1":
+    from werkzeug.middleware.proxy_fix import ProxyFix
+
+    # nginx가 붙여 주는 X-Forwarded-For/Proto/Host를 한 단계만 믿는다.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
 
 # ---------------------------------------------------------------- 토스페이먼츠(테스트)
 TOSS_CONFIRM_URL = "https://api.tosspayments.com/v1/payments/confirm"

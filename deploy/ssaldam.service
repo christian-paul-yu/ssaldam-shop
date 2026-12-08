@@ -1,0 +1,17 @@
+# systemd 서비스: gunicorn으로 쌀담 쇼핑몰을 띄운다.
+# 설치: sudo cp deploy/ssaldam.service /etc/systemd/system/ && sudo systemctl enable --now ssaldam
+[Unit]
+Description=Ssaldam shop (gunicorn)
+After=network.target
+
+[Service]
+User=ubuntu
+Group=www-data
+WorkingDirectory=/home/ubuntu/ssaldam-shop
+# SQLite는 한 파일을 쓰므로 워커 2개 정도로 충분하다.
+ExecStart=/home/ubuntu/ssaldam-shop/.venv/bin/gunicorn --workers 2 --bind 127.0.0.1:8000 --access-logfile - app:app
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
