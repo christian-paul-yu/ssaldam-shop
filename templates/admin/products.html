@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}상품 관리 · 쌀담{% endblock %}
+{% block band %}{% endblock %}
+{% block content %}
+    <section class="admin page-top">
+      {% include "admin/_tabs.html" %}
+      <div class="admin-head admin-head-gap">
+        <h1 class="page-title">상품 관리</h1>
+        <a class="button" href="{{ url_for('admin_product_new') }}">+ 상품 추가</a>
+      </div>
+
+      {% if products %}
+      <table class="admin-table">
+        <thead>
+          <tr><th scope="col">사진</th><th scope="col">상품코드</th><th scope="col">상품명</th><th scope="col">판매가</th><th scope="col">재고</th><th scope="col">판매 상태</th><th scope="col"><span class="sr-only">관리</span></th></tr>
+        </thead>
+        <tbody>
+          {% for p in products %}
+          {% set src = p.image | image_url %}
+          <tr>
+            <td class="col-photo"><img src="{{ src or url_for('static', filename='no-image.svg') }}" alt="{{ p.name }} 사진" width="64" height="48"></td>
+            <td data-label="상품코드"><code>{{ p.code }}</code></td>
+            <td data-label="상품명"><b>{{ p.name }}</b></td>
+            <td data-label="판매가">{{ p.price | won }}</td>
+            <td data-label="재고">{{ p.stock }}</td>
+            <td data-label="판매 상태"><span class="badge{% if p.status == '판매 중지' %} is-off{% endif %}">{{ p.status }}</span></td>
+            <td class="col-actions">
+              <a class="text-link" href="{{ url_for('admin_product_edit', code=p.code) }}">수정</a>
+              <form method="post" action="{{ url_for('admin_product_delete', code=p.code) }}" class="js-delete" data-name="{{ p.name }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit" class="danger">삭제</button>
+              </form>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">등록된 상품이 없습니다. ‘+ 상품 추가’로 첫 상품을 등록해 주세요.</p>
+      {% endif %}
+    </section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='admin.js') }}"></script>{% endblock %}

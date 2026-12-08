@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}마이페이지 · 쌀담{% endblock %}
+{% block band %}{% endblock %}
+
+{% block content %}
+    <section class="auth-form">
+      <h1 class="page-title">마이페이지</h1>
+      <dl class="spec member-info">
+        <dt>이름</dt>
+        <dd>{{ user.name }}</dd>
+        <dt>이메일</dt>
+        <dd>{{ user.email }}</dd>
+        <dt>회원 구분</dt>
+        <dd>{{ '관리자' if user.is_admin else '일반 회원' }}</dd>
+        <dt>가입일</dt>
+        <dd>{{ user.created_at[:10] }}</dd>
+      </dl>
+    </section>
+
+    <section class="my-orders" aria-labelledby="my-orders-title">
+      <h2 id="my-orders-title">내 주문 <span class="count">{{ orders | length }}건</span></h2>
+      {% if orders %}
+      <ul class="order-list">
+        {% for o in orders %}
+        <li>
+          <a class="order-row" href="{{ url_for('receipt', order_no=o.order_no) }}">
+            <span class="order-row-head">
+              <code>{{ o.order_no }}</code>
+              <span class="badge{% if o.status == '결제 대기' or o.status == '결제 취소' %} is-off{% endif %}">{{ o.status }}</span>
+            </span>
+            <span class="order-row-items">{{ o.items_text }}</span>
+            <span class="order-row-foot"><span class="muted">{{ o.created_at[:16] }}</span> <b>{{ o.amount | won }}</b></span>
+          </a>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p class="empty">아직 주문이 없습니다.</p>
+      {% endif %}
+    </section>
+{% endblock %}

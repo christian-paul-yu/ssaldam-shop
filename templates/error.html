@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}{{ title }} · 쌀담{% endblock %}
+{% block band %}{% endblock %}
+{% block content %}
+    <section class="not-found">
+      <h1 class="page-title">{{ title }}</h1>
+      <p class="note">{{ message }}</p>
+      <p><a class="button" href="{{ url_for('index') }}">첫 화면으로 돌아가기</a></p>
+    </section>
+{% endblock %}

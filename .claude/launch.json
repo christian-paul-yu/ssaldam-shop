@@ -1,0 +1,25 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "ssaldam",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["app.py"],
+      "port": 5000
+    },
+    {
+      "name": "ssaldam-5001",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "flask", "--app", "app", "run", "--debug", "--port", "5001"],
+      "port": 5001,
+      "autoPort": false
+    },
+    {
+      "name": "ssaldam-testdb-5002",
+      "runtimeExecutable": "powershell",
+      "runtimeArgs": ["-NoProfile", "-Command", "$env:SSALDAM_DB = Join-Path $env:TEMP 'ssaldam-test.sqlite3'; python -m flask --app app run --port 5002"],
+      "port": 5002,
+      "autoPort": false
+    }
+  ]
+}

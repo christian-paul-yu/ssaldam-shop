@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}장바구니 · 쌀담{% endblock %}
+{% block content %}
+    <section class="cart-page">
+      <h1 class="page-title">장바구니</h1>
+      <p class="cart-notice" id="cart-notice" role="status" hidden></p>
+
+      <div class="empty" id="cart-empty" hidden>
+        <p>장바구니가 비어 있습니다.</p>
+        <a class="button" href="{{ url_for('product_list') }}">상품 보러 가기</a>
+      </div>
+
+      <div class="cart-layout" id="cart-body" hidden>
+        <ul class="cart-list" id="cart-list" aria-label="담은 상품"></ul>
+
+        <aside class="cart-summary" aria-labelledby="summary-title">
+          <h2 id="summary-title">결제 예정 금액</h2>
+          <dl>
+            <dt>상품 합계</dt><dd id="sum-items">0원</dd>
+            <dt>배송비</dt><dd id="sum-ship">0원</dd>
+            <dt class="sum-total">결제 예정액</dt><dd class="sum-total" id="sum-total">0원</dd>
+          </dl>
+          <p class="hint" id="ship-hint"></p>
+          {% if current_user %}
+          <a class="button order-button" href="{{ url_for('checkout') }}">주문하기</a>
+          {% else %}
+          <a class="button order-button" href="{{ url_for('login', next=url_for('checkout')) }}">로그인하고 주문하기</a>
+          {% endif %}
+        </aside>
+      </div>
+
+      <noscript><p class="order-note is-closed">장바구니를 보려면 브라우저에서 자바스크립트를 켜 주세요</p></noscript>
+    </section>
+    <script type="application/json" id="cart-catalog">{{ catalog | tojson }}</script>
+    <script type="application/json" id="cart-rules">{{ {"shipping_fee": shipping_fee, "free_min": free_shipping_min} | tojson }}</script>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='cart-page.js') }}"></script>
+{% endblock %}

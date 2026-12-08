@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}관리자 요약 · 쌀담{% endblock %}
+{% block band %}{% endblock %}
+{% block content %}
+    <section class="admin page-top">
+      {% include "admin/_tabs.html" %}
+      <h1 class="page-title">관리자 요약</h1>
+
+      <dl class="stat-grid">
+        <div class="stat"><dt>등록 상품</dt><dd>{{ stats.products }}<small>개</small></dd></div>
+        <div class="stat"><dt>회원</dt><dd>{{ stats.members }}<small>명</small></dd></div>
+        <div class="stat"><dt>결제된 주문</dt><dd>{{ stats.paid_orders }}<small>건</small></dd></div>
+        <div class="stat"><dt>결제 금액 합계</dt><dd>{{ stats.paid_amount | won }}</dd></div>
+      </dl>
+      <p class="hint">결제된 주문·금액은 ‘결제 완료·배송 준비·배송 완료’ 주문을 셉니다. 등록 상품은 판매 중지 상품도 포함합니다.</p>
+
+      <h2 class="admin-subtitle">재고 {{ low_stock_limit }}개 이하인 판매 상품</h2>
+      {% if low_stock %}
+      <table class="admin-table no-photo">
+        <thead>
+          <tr><th scope="col">상품코드</th><th scope="col">상품명</th><th scope="col">재고</th><th scope="col">판매 상태</th><th scope="col"><span class="sr-only">관리</span></th></tr>
+        </thead>
+        <tbody>
+          {% for p in low_stock %}
+          <tr>
+            <td data-label="상품코드"><code>{{ p.code }}</code></td>
+            <td data-label="상품명"><b>{{ p.name }}</b></td>
+            <td data-label="재고"><b class="{{ 'stock-out' if p.stock == 0 else 'stock-low' }}">{{ p.stock }}</b></td>
+            <td data-label="판매 상태"><span class="badge">{{ p.status }}</span></td>
+            <td class="col-actions"><a class="text-link" href="{{ url_for('admin_product_edit', code=p.code) }}">재고 고치기</a></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">재고가 {{ low_stock_limit }}개 이하인 판매 상품이 없습니다.</p>
+      {% endif %}
+      <p class="hint">판매 상품은 ‘판매 중’과 ‘사전 예약’ 상품입니다.</p>
+    </section>
+{% endblock %}

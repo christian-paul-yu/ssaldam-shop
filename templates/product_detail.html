@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% block title %}{{ product.name }} · 쌀담{% endblock %}
+{% block content %}
+    <p class="back"><a href="{{ url_for('product_list') }}">← 전체 상품</a></p>
+    <article class="detail">
+      <figure class="detail-photo">{% with p = product %}{% include "_photo.html" %}{% endwith %}</figure>
+
+      <div class="detail-info">
+        <span class="badge">{{ product.status }}</span>
+        <h1 class="detail-name">{{ product.name }}</h1>
+        <p class="volume">{{ product.volume_ml }}ml</p>
+        <p class="detail-price">{{ product.price | won }}</p>
+        <p class="ship-line">배송비 {{ shipping_fee | won }} · 상품 합계 {{ free_shipping_min | won }} 이상 무료</p>
+
+        {% if product.ingredients or product.test_status or product.launch_plan or product.how_to_use %}
+        <dl class="spec">
+          {% if product.ingredients %}<dt>공개 성분</dt><dd>{{ product.ingredients }}</dd>{% endif %}
+          {% if product.test_status %}<dt>시험 상태</dt><dd>{{ product.test_status }}</dd>{% endif %}
+          {% if product.launch_plan %}<dt>출시 계획</dt><dd>{{ product.launch_plan }}</dd>{% endif %}
+          {% if product.how_to_use %}<dt>사용 방법</dt><dd>{{ product.how_to_use }}</dd>{% endif %}
+        </dl>
+        {% endif %}
+
+        {% if is_upcoming %}
+        <p class="order-note is-closed" role="status">아직 주문할 수 없습니다</p>
+        {% elif sold_out %}
+        <p class="order-note is-closed" role="status">품절입니다</p>
+        {% elif can_order %}
+        <form class="cart-form" id="cart-form" data-code="{{ product.code }}" data-max="{{ max_qty }}" novalidate>
+          <fieldset class="pack-choice">
+            <legend>포장</legend>
+            <label><input type="radio" name="pack" value="basic" checked> 기본 포장</label>
+            <label><input type="radio" name="pack" value="gift"> 선물 포장</label>
+          </fieldset>
+          <div class="qty-row">
+            <label for="qty">수량</label>
+            <div class="stepper">
+              <button type="button" data-step="-1" aria-label="수량 1개 줄이기">−</button>
+              <input id="qty" name="qty" type="number" inputmode="numeric" min="1" max="{{ max_qty }}" value="1" aria-describedby="qty-hint cart-msg">
+              <button type="button" data-step="1" aria-label="수량 1개 늘리기">+</button>
+            </div>
+          </div>
+          <p class="hint" id="qty-hint">한 주문에 {{ max_qty }}개까지 살 수 있습니다</p>
+          <p class="cart-msg" id="cart-msg" role="status" aria-live="polite"></p>
+          <button type="submit" class="button cart-add">장바구니 담기</button>
+        </form>
+        <noscript><p class="order-note is-closed">장바구니를 쓰려면 브라우저에서 자바스크립트를 켜 주세요</p></noscript>
+        {% else %}
+        <p class="order-note is-closed" role="status">아직 주문할 수 없습니다</p>
+        {% endif %}
+      </div>
+    </article>
+{% endblock %}
+
+{% block scripts %}
+{% if can_order %}
+<script>
+(function () {
+  var form = document.getElementById("cart-form");
+  var input = document.getElementById("qty");
+  var msg = document.getElementById("cart-msg");
+  var code = form.dataset.code;
+  var max = parseInt(form.dataset.max, 10);
+  var cartUrl = "{{ url_for('cart') }}";
+
+  function say(text, isError, withLink) {
+    msg.textContent = text;
+    msg.classList.toggle("is-error", !!isError);
+    if (withLink) {
+      var a = document.createElement("a");
+      a.href = cartUrl;
+      a.textContent = "장바구니 보기";
+      a.className = "text-link";
+      msg.appendChild(document.createTextNode(" "));
+      msg.appendChild(a);
+    }
+  }
+
+  function limitText(inCart) {
+    var text = max + "개까지 살 수 있습니다";
+    if (inCart > 0) text += " (장바구니에 이미 " + inCart + "개 담겨 있습니다)";
+    return text;
+  }
+
+  form.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-step]");
+    if (!btn) return;
+    var current = parseInt(input.value, 10) || 1;
+    var next = current + parseInt(btn.dataset.step, 10);
+    if (next > max) { input.value = max; say(limitText(0), true); return; }
+    input.value = Math.max(1, next);
+    say("");
+  });
+
+  input.addEventListener("input", function () {
+    var n = parseInt(input.value, 10);
+    if (n > max) say(limitText(0), true); else say("");
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var qty = parseInt(input.value, 10);
+    if (!Number.isInteger(qty) || qty < 1) { say("수량을 1개 이상으로 입력해 주세요", true); input.focus(); return; }
+    if (qty > max) { say(limitText(0), true); input.focus(); return; }
+    var pack = form.querySelector("input[name=pack]:checked").value;
+    var result = SsaldamCart.add(code, pack, qty, max);
+    if (result.storage) { say("브라우저 저장소를 쓸 수 없어 담지 못했습니다", true); return; }
+    if (!result.ok) { say(limitText(result.inCart), true); return; }
+    say("장바구니에 담았습니다 (" + SsaldamCart.PACKS[pack] + " · " + qty + "개)", false, true);
+    input.value = 1;
+  });
+})();
+</script>
+{% endif %}
+{% endblock %}

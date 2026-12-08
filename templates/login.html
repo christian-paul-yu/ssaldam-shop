@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}로그인 · 쌀담{% endblock %}
+{% block band %}{% endblock %}
+
+{% block content %}
+    <section class="auth-form">
+      <h1 class="page-title">로그인</h1>
+
+      {% if failed %}
+      <div class="form-alert" role="alert">이메일 또는 비밀번호가 맞지 않습니다</div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('login') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+        <fieldset>
+          <div class="field">
+            <label for="email">이메일</label>
+            <input id="email" name="email" type="email" value="{{ email }}" maxlength="254" autocomplete="email" spellcheck="false">
+          </div>
+          <div class="field">
+            <label for="password">비밀번호</label>
+            <input id="password" name="password" type="password" autocomplete="current-password">
+          </div>
+        </fieldset>
+        <div class="form-actions">
+          <button type="submit" class="button">로그인</button>
+        </div>
+      </form>
+      <p class="auth-switch">아직 회원이 아니신가요? <a class="text-link" href="{{ url_for('signup') }}">회원가입</a></p>
+    </section>
+{% endblock %}

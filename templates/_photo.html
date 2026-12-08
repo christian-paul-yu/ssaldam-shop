@@ -1,0 +1,8 @@
+{# 상품 사진 한 장. 사진이 없으면 기본 그림. 쓰는 곳: 카드·상세 (p = 상품) #}
+{% set src = p.image | image_url %}
+{% if src %}
+<img src="{{ src }}" alt="{{ p.name }} {{ p.volume_ml }}ml 용기" width="800" height="600">
+<figcaption>AI 생성 실습용 이미지 · 실제 제품이 아닙니다</figcaption>
+{% else %}
+<img src="{{ url_for('static', filename='no-image.svg') }}" alt="상품 사진 준비 중" width="800" height="600">
+{% endif %}

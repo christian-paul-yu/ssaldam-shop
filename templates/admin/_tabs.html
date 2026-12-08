@@ -1,0 +1,6 @@
+      <nav class="admin-tabs" aria-label="관리자 메뉴">
+        <a href="{{ url_for('admin_home') }}"{% if tab == 'home' %} aria-current="page"{% endif %}>요약</a>
+        <a href="{{ url_for('admin_products') }}"{% if tab == 'products' %} aria-current="page"{% endif %}>상품 관리</a>
+        <a href="{{ url_for('admin_orders') }}"{% if tab == 'orders' %} aria-current="page"{% endif %}>결제 내역</a>
+        <a href="{{ url_for('admin_members') }}"{% if tab == 'members' %} aria-current="page"{% endif %}>회원</a>
+      </nav>

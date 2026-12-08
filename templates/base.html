@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}쌀담 · 온라인 상점{% endblock %}</title>
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#1f2633">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="logo" href="{{ url_for('index') }}" aria-label="쌀담 홈">쌀담</a>
+      <nav class="main-nav" aria-label="주 메뉴">
+        <a href="{{ url_for('index') }}"{% if nav == 'home' %} aria-current="page"{% endif %}>홈</a>
+        <a href="{{ url_for('product_list') }}"{% if nav == 'products' %} aria-current="page"{% endif %}>상품</a>
+      </nav>
+      <nav class="main-nav user-nav" aria-label="회원 메뉴">
+        <a href="{{ url_for('cart') }}" data-cart-link{% if nav == 'cart' %} aria-current="page"{% endif %}>장바구니 <span class="cart-count" data-cart-count>0</span></a>
+        {% if current_user %}
+        {% if current_user.is_admin %}
+        <a href="{{ url_for('admin_home') }}"{% if nav == 'admin' %} aria-current="page"{% endif %}>관리자</a>
+        {% endif %}
+        <a href="{{ url_for('mypage') }}"{% if nav == 'mypage' %} aria-current="page"{% endif %}>마이페이지</a>
+        <form method="post" action="{{ url_for('logout') }}" class="nav-form">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button type="submit" class="nav-button">로그아웃</button>
+        </form>
+        {% else %}
+        <a href="{{ url_for('login') }}"{% if nav == 'login' %} aria-current="page"{% endif %}>로그인</a>
+        <a href="{{ url_for('signup') }}"{% if nav == 'signup' %} aria-current="page"{% endif %}>회원가입</a>
+        {% endif %}
+      </nav>
+      <small class="header-tag">교육용 가상 상점</small>
+    </div>
+  </header>
+
+  {% block band %}
+  <div class="ship-band" role="note">
+    <div class="wrap">배송비 {{ shipping_fee | won }} · 상품 합계 {{ free_shipping_min | won }} 이상 무료</div>
+  </div>
+  {% endblock %}
+
+  <main class="wrap">
+    {% with messages = get_flashed_messages() %}
+    {% if messages %}
+    <div class="flash" role="status">
+      {% for m in messages %}<p>{{ m }}</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      비던스·쌀담은 강의 실습용 <b>교육용 가상 사례</b>입니다. 실제로 판매하지 않으며, 사진은 AI로 만든 실습용 이미지로 실제 제품이 아닙니다.
+    </div>
+  </footer>
+  <script src="{{ url_for('static', filename='cart.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

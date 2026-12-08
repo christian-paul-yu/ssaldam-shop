@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}회원 목록 · 쌀담{% endblock %}
+{% block band %}{% endblock %}
+{% block content %}
+    <section class="admin page-top">
+      {% include "admin/_tabs.html" %}
+      <h1 class="page-title">회원 <small class="count">{{ members | length }}명</small></h1>
+
+      {% if members %}
+      <table class="admin-table no-photo">
+        <thead>
+          <tr><th scope="col">번호</th><th scope="col">이름</th><th scope="col">이메일</th><th scope="col">구분</th><th scope="col">가입일</th></tr>
+        </thead>
+        <tbody>
+          {% for m in members %}
+          <tr>
+            <td data-label="번호">{{ m.id }}</td>
+            <td data-label="이름"><b>{{ m.name }}</b></td>
+            <td data-label="이메일">{{ m.email }}</td>
+            <td data-label="구분">{% if m.is_admin %}<span class="badge">관리자</span>{% else %}일반 회원{% endif %}</td>
+            <td data-label="가입일">{{ m.created_at[:10] }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">아직 가입한 회원이 없습니다.</p>
+      {% endif %}
+    </section>
+{% endblock %}

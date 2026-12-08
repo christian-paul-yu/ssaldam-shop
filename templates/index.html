@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+    <section class="hero">
+      <small class="eyebrow">비던스의 첫 브랜드</small>
+      <h1>쌀뜨물의 <em>맑음</em>을 담은<br class="br-wide"> 자연주의 스킨케어</h1>
+      <p class="note">‘맑음’은 브랜드 분위기를 나타내는 말이며 피부 효과를 뜻하지 않습니다.</p>
+    </section>
+
+    <section class="products" aria-labelledby="products-title">
+      <h2 id="products-title">상품</h2>
+      <ul class="grid">
+        {% for p in products %}{% with show_launch=False %}{% include "_card.html" %}{% endwith %}{% endfor %}
+      </ul>
+    </section>
+
+    <section class="story" aria-labelledby="story-title">
+      <h2 id="story-title">쌀담 이야기</h2>
+      <div class="story-body">
+        <p>쌀을 씻을 때마다 뽀얀 쌀뜨물을 그냥 흘려보내는 것이 아쉬웠습니다. 부엌에서 매일 만나는 재료를 세면대 위의 물건으로 옮길 수 있을지, 그 질문에서 쌀담이 시작되었습니다.</p>
+        <p class="vow">담은 것만 말하고, 담지 않은 것은 말하지 않기로 했습니다.</p>
+        <dl class="name-meaning">
+          <dt>쌀</dt><dd>쌀뜨물의 ‘쌀’</dd>
+          <dt>담</dt><dd>한옥 담장의 ‘담’</dd>
+          <dt>담다</dt><dd>그릇에 정갈하게 ‘담다’</dd>
+        </dl>
+        <p class="note">쌀담은 춘천의 비던스가 기획하는 첫 브랜드입니다.</p>
+      </div>
+    </section>
+{% endblock %}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}주문 내역 {{ order.order_no }} · 쌀담{% endblock %}
+{% block content %}
+    <section class="receipt">
+      <p class="back"><a href="{{ url_for('mypage') }}">← 마이페이지</a></p>
+      <div class="admin-head">
+        <h1 class="page-title">주문 내역</h1>
+        <span class="badge{% if not is_paid %} is-off{% endif %}">{{ order.status }}</span>
+      </div>
+      {% if is_paid %}
+      <p class="flash" role="status">결제가 끝났습니다. 주문해 주셔서 감사합니다. (테스트 결제)</p>
+      {% elif order.status == '결제 대기' %}
+      <p class="cart-notice" role="status">아직 결제하지 않은 주문입니다. 주문은 결제 대기로 남습니다.</p>
+      {% endif %}
+
+      <dl class="spec member-info">
+        <dt>주문번호</dt><dd><code>{{ order.order_no }}</code></dd>
+        <dt>주문일</dt><dd>{{ order.created_at[:16] }}</dd>
+        {% if order.paid_at %}<dt>결제일</dt><dd>{{ order.paid_at[:16] }}</dd>{% endif %}
+        <dt>받는 분</dt><dd>{{ order.recipient_name }} · {{ order.recipient_phone }}</dd>
+        <dt>배송지</dt><dd>{{ order.address }}</dd>
+      </dl>
+
+      <table class="admin-table no-photo receipt-table">
+        <thead><tr><th scope="col">상품</th><th scope="col">포장</th><th scope="col">단가</th><th scope="col">수량</th><th scope="col">금액</th></tr></thead>
+        <tbody>
+          {% for l in lines %}
+          <tr>
+            <td data-label="상품">{{ l.name }}</td>
+            <td data-label="포장">{{ l.pack_label or '-' }}</td>
+            <td data-label="단가">{{ l.price | won }}</td>
+            <td data-label="수량">{{ l.qty }}개</td>
+            <td data-label="금액"><b>{{ l.line_total | won }}</b></td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+
+      <dl class="receipt-sum">
+        <dt>상품 합계</dt><dd>{{ subtotal | won }}</dd>
+        <dt>배송비</dt><dd>{{ order.shipping_fee | won if order.shipping_fee else '무료' }}</dd>
+        <dt class="sum-total">{{ '결제 금액' if is_paid else '결제 예정액' }}</dt><dd class="sum-total">{{ order.amount | won }}</dd>
+      </dl>
+    </section>
+{% endblock %}

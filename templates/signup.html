@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}회원가입 · 쌀담{% endblock %}
+{% block band %}{% endblock %}
+
+{% block content %}
+{% macro err(name) -%}
+  {% if errors.get(name) %}<p class="field-error" id="{{ name }}-error">{{ errors[name] }}</p>{% endif %}
+{%- endmacro %}
+{% macro aria(name) -%}
+  {% if errors.get(name) %} aria-invalid="true" aria-describedby="{{ name }}-error"{% endif %}
+{%- endmacro %}
+    <section class="auth-form">
+      <h1 class="page-title">회원가입</h1>
+
+      {% if errors %}
+      <div class="form-alert" role="alert">가입하지 않았습니다. 표시된 칸을 고쳐 주세요.</div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('signup') }}" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <fieldset>
+          <div class="field">
+            <label for="name">이름</label>
+            <input id="name" name="name" value="{{ form.name }}" maxlength="50" autocomplete="name"{{ aria('name') }}>
+            {{ err('name') }}
+          </div>
+          <div class="field">
+            <label for="email">이메일</label>
+            <input id="email" name="email" type="email" value="{{ form.email }}" maxlength="254" autocomplete="email" spellcheck="false"{{ aria('email') }}>
+            {{ err('email') }}
+          </div>
+          <div class="field">
+            <label for="password">비밀번호</label>
+            <input id="password" name="password" type="password" autocomplete="new-password"{{ aria('password') }}>
+            <p class="hint">8자 이상으로 입력해 주세요.</p>
+            {{ err('password') }}
+          </div>
+          <div class="field">
+            <label for="password_confirm">비밀번호 확인</label>
+            <input id="password_confirm" name="password_confirm" type="password" autocomplete="new-password"{{ aria('password_confirm') }}>
+            {{ err('password_confirm') }}
+          </div>
+        </fieldset>
+        <div class="form-actions">
+          <button type="submit" class="button">가입하기</button>
+        </div>
+      </form>
+      <p class="auth-switch">이미 회원이신가요? <a class="text-link" href="{{ url_for('login') }}">로그인</a></p>
+    </section>
+{% endblock %}

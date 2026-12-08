@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}결제 내역 · 쌀담{% endblock %}
+{% block band %}{% endblock %}
+{% block content %}
+    <section class="admin page-top">
+      {% include "admin/_tabs.html" %}
+      <div class="admin-head">
+        <h1 class="page-title">결제 내역</h1>
+        <p class="paid-total">결제 완료 금액 합계 <b>{{ paid_total | won }}</b></p>
+      </div>
+      <p class="hint">합계에는 ‘결제 완료·배송 준비·배송 완료’ 주문만 들어갑니다. 최신 주문이 위에 있습니다.</p>
+
+      {% if orders %}
+      <table class="admin-table orders-table no-photo">
+        <thead>
+          <tr><th scope="col">주문번호</th><th scope="col">주문일</th><th scope="col">회원</th><th scope="col">상품</th><th scope="col">결제 금액</th><th scope="col">받는 분</th><th scope="col">상태</th></tr>
+        </thead>
+        <tbody>
+          {% for o in orders %}
+          <tr>
+            <td data-label="주문번호"><a class="text-link" href="{{ url_for('receipt', order_no=o.order_no) }}"><code>{{ o.order_no }}</code></a></td>
+            <td data-label="주문일">{{ o.created_at[:16] }}</td>
+            <td data-label="회원">{% if o.member_name %}{{ o.member_name }}<br><small class="muted">{{ o.member_email }}</small>{% else %}<span class="muted">(없는 회원)</span>{% endif %}</td>
+            <td data-label="상품">{{ o.items_text }}</td>
+            <td data-label="결제 금액"><b>{{ o.amount | won }}</b><br><small class="muted">배송비 {{ o.shipping_fee | won }}</small></td>
+            <td data-label="받는 분">{{ o.recipient_name }} · {{ o.recipient_phone }}<br><small class="muted">{{ o.address }}</small></td>
+            <td data-label="상태">
+              <span class="badge{% if not o.can_ship %} is-off{% endif %}">{{ o.status }}</span>
+              {% if o.can_ship %}
+              <form method="post" action="{{ url_for('admin_order_status', order_id=o.id) }}" class="status-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label class="sr-only" for="status-{{ o.id }}">주문 {{ o.order_no }} 상태</label>
+                <select id="status-{{ o.id }}" name="status">
+                  {% for s in shipping_statuses %}<option value="{{ s }}"{% if o.status == s %} selected{% endif %}>{{ s }}</option>{% endfor %}
+                </select>
+                <button type="submit" class="small-button">바꾸기</button>
+              </form>
+              {% endif %}
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="empty">아직 결제 내역이 없습니다.</p>
+      {% endif %}
+    </section>
+{% endblock %}

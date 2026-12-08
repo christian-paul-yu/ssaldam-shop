@@ -1,0 +1,19 @@
+# 비밀 설정
+.env
+
+# 파이썬 실행 부산물
+__pycache__/
+*.pyc
+
+# 예전 비밀 키 보관 폴더
+instance/
+
+# 가상환경
+.venv/
+
+# 로컬 데이터베이스(회원·주문 정보)
+*.sqlite3
+
+# 관리 화면에서 올린 사진
+static/uploads/
+uploads/
