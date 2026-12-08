@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}주문 내역 {{ order.order_no }} · 쌀담{% endblock %}
+{% block description %}쌀담 주문 {{ order.order_no }}의 주문 내역입니다.{% endblock %}
 {% block content %}
     <section class="receipt">
       <p class="back"><a href="{{ url_for('mypage') }}">← 마이페이지</a></p>

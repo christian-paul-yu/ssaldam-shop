@@ -409,3 +409,127 @@ def test_missing_or_live_keys_block_payment(monkeypatch):
     html = c.get("/checkout").get_data(as_text=True)
     assert "테스트 결제 키를 .env에 넣은 뒤 서버를 다시 시작하세요" in html
     assert create_order(c, 1).status_code == 503
+
+
+# ---------------------------------------------------------------- 검색·AI 수집(SEO·GEO)
+SITE = "https://shop.test"
+
+
+@pytest.fixture
+def indexing(monkeypatch):
+    """ALLOW_INDEX=1, SITE_URL=https://shop.test 인 상태."""
+    monkeypatch.setitem(shop.app.config, "ALLOW_INDEX", True)
+    monkeypatch.setitem(shop.app.config, "SITE_URL", SITE)
+
+
+def meta(html, name, attr="name"):
+    m = re.search(rf'<meta {attr}="{re.escape(name)}" content="([^"]*)"', html)
+    return m.group(1) if m else None
+
+
+def jsonld(html):
+    import json
+    m = re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)
+    return json.loads(m.group(1)) if m else None
+
+
+def test_allow_index_off_blocks_everything(monkeypatch):
+    monkeypatch.setitem(shop.app.config, "ALLOW_INDEX", False)
+    c = shop.app.test_client()
+    r = c.get("/robots.txt")
+    assert r.status_code == 200 and "Disallow: /\n" in r.get_data(as_text=True)
+    for url in ["/", "/products", f"/products/{CREAM}", "/login", "/cart"]:
+        r = c.get(url)
+        assert meta(r.get_data(as_text=True), "robots") == "noindex,nofollow", url
+        assert r.headers["X-Robots-Tag"] == "noindex, nofollow", url
+
+
+def test_allow_index_on_robots_and_sitemap(indexing):
+    c = shop.app.test_client()
+    robots = c.get("/robots.txt").get_data(as_text=True)
+    for path in ["/admin", "/mypage", "/cart", "/checkout", "/receipt/"]:
+        assert f"Disallow: {path}\n" in robots
+    assert "Disallow: /\n" not in robots
+    assert f"Sitemap: {SITE}/sitemap.xml" in robots
+
+    sm = c.get("/sitemap.xml")
+    assert sm.mimetype == "application/xml"
+    xml = sm.get_data(as_text=True)
+    assert f"<loc>{SITE}/</loc>" in xml and f"<loc>{SITE}/products/{CREAM}</loc>" in xml
+    assert "/cart" not in xml and "/admin" not in xml
+
+    set_product(CREAM, status="판매 중지")
+    assert CREAM not in c.get("/sitemap.xml").get_data(as_text=True)
+
+
+def test_public_pages_indexable_private_pages_not(indexing):
+    c = admin()
+    for url in ["/", "/products", f"/products/{CREAM}"]:
+        r = c.get(url)
+        html = r.get_data(as_text=True)
+        assert meta(html, "robots") == "index,follow", url
+        assert f'<link rel="canonical" href="{SITE}{url}">' in html, url
+        assert "X-Robots-Tag" not in r.headers
+    guest = shop.app.test_client()
+    pages = [(c, u) for u in ["/cart", "/checkout", "/mypage", "/admin", "/admin/products"]]
+    pages += [(guest, "/login"), (guest, "/signup")]
+    for client, url in pages:
+        html = client.get(url).get_data(as_text=True)
+        assert meta(html, "robots") == "noindex,nofollow", url
+        assert 'rel="canonical"' not in html, url
+        assert meta(html, "description"), url
+    html = c.get("/products/NOPE").get_data(as_text=True)
+    assert meta(html, "robots") == "noindex,nofollow" and 'rel="canonical"' not in html
+
+
+def test_product_detail_title_description_og(indexing):
+    html = shop.app.test_client().get(f"/products/{CREAM}").get_data(as_text=True)
+    title = re.search(r"<title>(.*?)</title>", html).group(1)
+    assert title == "쌀담 쌀뜨물 수분 크림 50ml · 32,000원 · 사전 예약 · 쌀담"
+    desc = meta(html, "description")
+    for part in ["쌀담 쌀뜨물 수분 크림 50ml", "32,000원", "판매 상태: 사전 예약",
+                 "시험 상태: 출시 전 피부 자극 시험 의뢰 예정 · 결과 없음"]:
+        assert part in desc
+    assert meta(html, "og:type", "property") == "product"
+    assert meta(html, "og:title", "property") == title
+    assert meta(html, "og:url", "property") == f"{SITE}/products/{CREAM}"
+    assert meta(html, "og:image", "property") == f"{SITE}/images/{CREAM}.jpg"
+
+
+def test_product_jsonld(indexing):
+    c = shop.app.test_client()
+    data = jsonld(c.get(f"/products/{CREAM}").get_data(as_text=True))
+    assert data["@type"] == "Product" and data["sku"] == CREAM
+    assert data["brand"] == {"@type": "Brand", "name": "쌀담"}
+    assert data["offers"]["price"] == "32000"
+    assert data["offers"]["priceCurrency"] == "KRW"
+    assert data["offers"]["availability"] == "https://schema.org/PreOrder"
+    assert data["url"] == f"{SITE}/products/{CREAM}"
+    assert {"name": "시험 상태", "value": "출시 전 피부 자극 시험 의뢰 예정 · 결과 없음",
+            "@type": "PropertyValue"} in data["additionalProperty"]
+    for missing in ["aggregateRating", "review", "gtin", "mpn"]:
+        assert missing not in data
+
+    set_product(CREAM, status="판매 중", stock=0)
+    data = jsonld(c.get(f"/products/{CREAM}").get_data(as_text=True))
+    assert data["offers"]["availability"] == "https://schema.org/OutOfStock"
+    set_product(CREAM, status="출시 예정", stock=10)
+    data = jsonld(c.get(f"/products/{CREAM}").get_data(as_text=True))
+    assert "availability" not in data["offers"]
+
+
+def test_jsonld_escapes_script_end(indexing):
+    set_product(CREAM, name="크림</script><b>")
+    html = shop.app.test_client().get(f"/products/{CREAM}").get_data(as_text=True)
+    assert jsonld(html)["name"] == "크림</script><b>"
+    assert html.count("</script>") == html.count("<script")
+
+
+def test_llms_txt(indexing):
+    r = shop.app.test_client().get("/llms.txt")
+    text = r.get_data(as_text=True)
+    assert r.mimetype == "text/plain"
+    assert text.startswith("# 쌀담\n")
+    assert f"[쌀담 쌀뜨물 수분 크림]({SITE}/products/{CREAM})" in text
+    assert "32,000원" in text and "시험 상태:" in text and "교육용 가상" in text
+    assert "/cart" not in text and "/admin" not in text

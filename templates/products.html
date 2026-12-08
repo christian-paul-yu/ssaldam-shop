@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block title %}전체 상품 · 쌀담{% endblock %}
+{% block title %}전체 상품 {{ products | length }}개 · 쌀담{% endblock %}
+{% block description %}{% if products %}쌀담 전체 상품 {{ products | length }}개: {% for p in products %}{{ p.name }} {{ p.volume_ml }}ml {{ p.price | won }}({{ p.status }}){{ ', ' if not loop.last }}{% endfor %}. 교육용 가상 상점으로 실제로 판매하지 않습니다.{% else %}쌀담에 지금 공개된 상품이 없습니다.{% endif %}{% endblock %}
 {% block content %}
     <section class="products page-top" aria-labelledby="list-title">
       <h1 id="list-title" class="page-title">전체 상품</h1>

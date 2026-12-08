@@ -24,6 +24,7 @@ from pathlib import Path
 import click
 from flask import (
     Flask,
+    Response,
     abort,
     flash,
     g,
@@ -34,6 +35,7 @@ from flask import (
     session,
     url_for,
 )
+from markupsafe import Markup, escape
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -113,6 +115,12 @@ if os.environ.get("BEHIND_PROXY", "0").strip() == "1":
 
     # nginx가 붙여 주는 X-Forwarded-For/Proto/Host를 한 단계만 믿는다.
     app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+# 검색·AI 수집 설정(.env).
+# SITE_URL: canonical·Open Graph·sitemap에 쓰는 기준 주소(비어 있으면 지금 접속한 주소).
+# ALLOW_INDEX: 1일 때만 수집을 허용한다. 그 밖의 값이면 robots.txt 전체 금지 + 모든 페이지 noindex.
+app.config["SITE_URL"] = os.environ.get("SITE_URL", "").strip().rstrip("/")
+app.config["ALLOW_INDEX"] = os.environ.get("ALLOW_INDEX", "0").strip() == "1"
 
 
 # ---------------------------------------------------------------- 토스페이먼츠(테스트)
@@ -311,7 +319,184 @@ def shared_values():
         "shipping_fee": SHIPPING_FEE,
         "free_shipping_min": FREE_SHIPPING_MIN,
         "current_user": g.get("user"),
+        "site_description": SITE_DESCRIPTION,
+        "page_indexable": page_indexable(),
+        "canonical_url": canonical_url(),
     }
+
+
+# ---------------------------------------------------------------- 검색·AI 수집(SEO·GEO)
+SITE_NAME = "쌀담"
+SITE_DESCRIPTION = (
+    "쌀뜨물에서 출발한 자연주의 스킨케어 브랜드 쌀담의 온라인 상점입니다. "
+    "춘천의 비던스가 기획한 강의 실습용 교육용 가상 사례로, 실제로 판매하지 않습니다."
+)
+VIRTUAL_NOTE = "교육용 가상 상품으로 실제로 판매하지 않습니다."
+# 검색에 내보낼 공개 화면. 나머지 화면은 늘 noindex.
+INDEXABLE_ENDPOINTS = {"index", "product_list", "product_detail"}
+# robots.txt에서 수집을 막는 주소: 관리자·마이페이지·장바구니·주문서·주문 내역(+결제·API)
+PRIVATE_PATHS = ["/admin", "/mypage", "/cart", "/checkout", "/receipt/", "/payments/", "/api/"]
+SCHEMA_AVAILABILITY = "https://schema.org/"
+
+
+def site_url():
+    """기준 주소. .env의 SITE_URL이 없으면(로컬 개발) 지금 접속한 주소를 쓴다."""
+    return app.config.get("SITE_URL") or request.url_root.rstrip("/")
+
+
+def absolute_url(path):
+    return site_url() + path
+
+
+def page_indexable():
+    return bool(app.config.get("ALLOW_INDEX")) and request.endpoint in INDEXABLE_ENDPOINTS
+
+
+def canonical_url():
+    """공개 화면에만 canonical을 붙인다(물음표 뒤 값은 뺀다)."""
+    if request.endpoint not in INDEXABLE_ENDPOINTS:
+        return None
+    return absolute_url(request.path)
+
+
+def og_image_for(products):
+    """Open Graph 대표 사진: 사진이 있는 첫 상품. 없으면 None."""
+    for p in products:
+        path = image_url(p["image"])
+        if path:
+            return absolute_url(path)
+    return None
+
+
+def product_summary(product):
+    """상품명·용량·가격·판매 상태·시험 상태를 한 줄로."""
+    parts = [
+        f"{product['name']} {product['volume_ml']}ml",
+        won(product["price"]),
+        f"판매 상태: {product['status']}",
+    ]
+    if product["test_status"]:
+        parts.append(f"시험 상태: {product['test_status']}")
+    return " · ".join(parts)
+
+
+def schema_availability(product):
+    """판매 상태를 schema.org 재고 값으로. 화면에 보이는 상태와 같게 맞춘다."""
+    if product["status"] not in ON_SALE_STATUSES:
+        return None  # 출시 예정: 아직 주문을 받지 않으므로 재고 값을 적지 않는다
+    if product["stock"] <= 0:
+        return SCHEMA_AVAILABILITY + ("SoldOut" if product["status"] == "사전 예약" else "OutOfStock")
+    return SCHEMA_AVAILABILITY + ("PreOrder" if product["status"] == "사전 예약" else "InStock")
+
+
+def product_jsonld(product, page_url, image):
+    """schema.org Product. 후기·별점처럼 없는 정보는 넣지 않는다."""
+    data = {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": product["name"],
+        "sku": product["code"],
+        "brand": {"@type": "Brand", "name": product["brand"]},
+        "description": f"{product_summary(product)}. {VIRTUAL_NOTE}",
+        "url": page_url,
+        "size": f"{product['volume_ml']}ml",
+    }
+    if image:
+        data["image"] = [image]
+    extra = [("시험 상태", product["test_status"]), ("출시 계획", product["launch_plan"]),
+             ("공개 성분", product["ingredients"])]
+    props = [{"@type": "PropertyValue", "name": n, "value": v} for n, v in extra if v]
+    if props:
+        data["additionalProperty"] = props
+    offer = {
+        "@type": "Offer",
+        "url": page_url,
+        "price": str(product["price"]),
+        "priceCurrency": "KRW",
+    }
+    availability = schema_availability(product)
+    if availability:
+        offer["availability"] = availability
+    data["offers"] = offer
+    text = json.dumps(data, ensure_ascii=False, indent=2)
+    # <script> 안에 넣으므로 </script> 같은 글자가 태그로 읽히지 않게 바꾼다.
+    text = text.replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
+    return Markup(text)
+
+
+@app.after_request
+def robots_header(response):
+    """ALLOW_INDEX가 1이 아니면 사진·파일까지 모든 응답에 noindex 머리글을 붙인다."""
+    if not app.config.get("ALLOW_INDEX"):
+        response.headers.setdefault("X-Robots-Tag", "noindex, nofollow")
+    return response
+
+
+@app.route("/robots.txt")
+def robots_txt():
+    if not app.config.get("ALLOW_INDEX"):
+        lines = ["# ALLOW_INDEX is not 1: block all crawling", "User-agent: *", "Disallow: /"]
+    else:
+        lines = ["User-agent: *", "Allow: /"]
+        lines += [f"Disallow: {p}" for p in PRIVATE_PATHS]
+        lines += ["", f"Sitemap: {absolute_url(url_for('sitemap_xml'))}"]
+    return Response("\n".join(lines) + "\n", mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap_xml():
+    entries = [(absolute_url(url_for("index")), None), (absolute_url(url_for("product_list")), None)]
+    for p in visible_products():
+        entries.append((absolute_url(url_for("product_detail", code=p["code"])), p["updated_at"][:10]))
+    out = ['<?xml version="1.0" encoding="UTF-8"?>',
+           '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    for loc, lastmod in entries:
+        out.append(f"  <url><loc>{escape(loc)}</loc>"
+                   + (f"<lastmod>{escape(lastmod)}</lastmod>" if lastmod else "") + "</url>")
+    out.append("</urlset>")
+    return Response("\n".join(out) + "\n", mimetype="application/xml")
+
+
+@app.route("/llms.txt")
+def llms_txt():
+    """AI 검색·답변 엔진용 안내(llmstxt.org 형식의 마크다운)."""
+    lines = [
+        f"# {SITE_NAME}",
+        "",
+        f"> {SITE_DESCRIPTION}",
+        "",
+        "- 비던스·쌀담은 강의 실습용 교육용 가상 사례입니다. 실제 회사·제품이 아니며 주문해도 배송되지 않습니다.",
+        "- 상품 사진은 AI로 만든 실습용 이미지로 실제 제품이 아닙니다.",
+        "- 피부 효과를 주장하지 않습니다. '맑음'은 브랜드 분위기를 나타내는 말입니다.",
+        "- 후기·별점은 없습니다. 아래에 적힌 정보만 인용해 주세요.",
+        f"- 배송비 {won(SHIPPING_FEE)}, 상품 합계 {won(FREE_SHIPPING_MIN)} 이상 무료. "
+        f"한 주문에 상품별 {MAX_PER_ORDER}개까지.",
+        "",
+        "## 상품",
+        "",
+    ]
+    products = visible_products()
+    for p in products:
+        url = absolute_url(url_for("product_detail", code=p["code"]))
+        line = f"- [{p['name']}]({url}): {product_summary(p)}"
+        if p["launch_plan"]:
+            line += f" · 출시 계획: {p['launch_plan']}"
+        lines.append(line)
+    if not products:
+        lines.append("- 지금 공개된 상품이 없습니다.")
+    lines += [
+        "",
+        "## 페이지",
+        "",
+        f"- [홈]({absolute_url(url_for('index'))}): 브랜드 소개와 상품",
+        f"- [전체 상품]({absolute_url(url_for('product_list'))}): 공개 상품 목록",
+        f"- [사이트맵]({absolute_url(url_for('sitemap_xml'))})",
+        "",
+        "## 수집하지 않는 곳",
+        "",
+        "- 관리자, 마이페이지, 장바구니, 주문서, 주문 내역, 결제 화면은 회원 전용이라 내용을 담지 않습니다.",
+    ]
+    return Response("\n".join(lines) + "\n", mimetype="text/plain")
 
 
 # ---------------------------------------------------------------- CSRF 확인
@@ -498,12 +683,15 @@ def mypage():
 # ---------------------------------------------------------------- 공개 화면
 @app.route("/")
 def index():
-    return render_template("index.html", products=visible_products(), nav="home")
+    products = visible_products()
+    return render_template("index.html", products=products, og_image=og_image_for(products), nav="home")
 
 
 @app.route("/products")
 def product_list():
-    return render_template("products.html", products=visible_products(), nav="products")
+    products = visible_products()
+    return render_template("products.html", products=products, og_image=og_image_for(products),
+                           nav="products")
 
 
 @app.route("/products/<code>")
@@ -512,9 +700,14 @@ def product_detail(code):
     if product is None or product["status"] == STATUS_STOPPED:
         abort(404)
     on_sale = product["status"] in ON_SALE_STATUSES
+    og_image = og_image_for([product])
     return render_template(
         "product_detail.html",
         product=product,
+        page_description=f"{product_summary(product)}. {VIRTUAL_NOTE}",
+        og_type="product",
+        og_image=og_image,
+        product_jsonld=product_jsonld(product, canonical_url(), og_image),
         is_upcoming=product["status"] == STATUS_UPCOMING,
         can_order=on_sale and product["stock"] > 0,
         sold_out=on_sale and product["stock"] <= 0,

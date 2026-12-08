@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% block title %}쌀담 · 쌀뜨물 자연주의 스킨케어 온라인 상점{% endblock %}
+{% block description %}{{ site_description }}{% if products %} 상품 {{ products | length }}개: {% for p in products %}{{ p.name }}{{ ', ' if not loop.last }}{% endfor %}.{% endif %}{% endblock %}
 {% block content %}
     <section class="hero">
       <small class="eyebrow">비던스의 첫 브랜드</small>

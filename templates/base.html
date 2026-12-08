@@ -3,8 +3,23 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}쌀담 · 온라인 상점{% endblock %}</title>
-  <meta name="robots" content="noindex,nofollow">
+  <title>{% block title %}쌀담 · 쌀뜨물 자연주의 스킨케어 온라인 상점{% endblock %}</title>
+  <meta name="description" content="{% block description %}{{ site_description }}{% endblock %}">
+  {#- ALLOW_INDEX=1이고 공개 화면(홈·전체 상품·상품 상세)일 때만 index. 나머지는 모두 noindex. #}
+  <meta name="robots" content="{% block robots %}{{ 'index,follow' if page_indexable else 'noindex,nofollow' }}{% endblock %}">
+  {% block canonical %}{% if canonical_url %}
+  <link rel="canonical" href="{{ canonical_url }}">
+  <meta property="og:site_name" content="쌀담">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:type" content="{{ og_type or 'website' }}">
+  <meta property="og:title" content="{{ self.title() }}">
+  <meta property="og:description" content="{{ self.description() }}">
+  <meta property="og:url" content="{{ canonical_url }}">
+  {% if og_image %}<meta property="og:image" content="{{ og_image }}">
+  <meta property="og:image:alt" content="{{ self.title() }} 대표 사진(AI로 만든 실습용 이미지)">{% endif %}
+  <meta name="twitter:card" content="{{ 'summary_large_image' if og_image else 'summary' }}">
+  {% endif %}{% endblock %}
+  {% block head_extra %}{% endblock %}
   <meta name="theme-color" content="#1f2633">
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>

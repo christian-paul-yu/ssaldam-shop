@@ -1,5 +1,11 @@
 {% extends "base.html" %}
-{% block title %}{{ product.name }} · 쌀담{% endblock %}
+{% block title %}{{ product.name }} {{ product.volume_ml }}ml · {{ product.price | won }} · {{ product.status }} · 쌀담{% endblock %}
+{% block description %}{{ page_description }}{% endblock %}
+{% block head_extra %}
+  <script type="application/ld+json">
+{{ product_jsonld }}
+  </script>
+{% endblock %}
 {% block content %}
     <p class="back"><a href="{{ url_for('product_list') }}">← 전체 상품</a></p>
     <article class="detail">
